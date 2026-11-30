@@ -554,6 +554,12 @@ const esMahjongData = [
     "members": ["南云铁虎", "七种茨", "大神晃牙（狗）", "天满光", "Raika（莱香）", "泷维吹", "鬼龙红郎", "-", "-", "-", "-", "-", "-", "-", "-", "-", "-", "-", "-"]
   },
   {
+    "category": "洗牌",
+    "name": "プロローグのそのあとへ - Dream Diary",
+    "score": 9,
+    "members": ["朱樱司", "天祥院英智", "冰鹰北斗", "衣更真绪（毛）", "守泽千秋", "-", "-", "-", "-", "-", "-", "-", "-", "-", "-", "-", "-", "-", "-"]
+  }, 
+  {
     "category": "双人组合",
     "name": "Eve",
     "score": 6,
@@ -609,12 +615,6 @@ const esMahjongData = [
   },
  {
     "category": "事务所Unit",
-    "name": "COS PRO-Special for Princess!（Spri）",
-    "score": 6,
-    "members": ["COS PRO", "Special for Princess!（Spri）", "Esu（笑主）", "Yume（梦梦）", "Kanna（神无）", "Raika（莱香）", "-", "-", "-", "-", "-", "-", "-", "-", "-", "-", "-", "-"]
-  },
- {
-    "category": "事务所Unit",
     "name": "Rhythm Link-UNDEAD",
     "score": 6,
     "members": ["Rhythm Link（李子林）", "UNDEAD", "朔间零", "乙狩阿多尼斯", "大神晃牙（狗）", "羽风薰", "-", "-", "-", "-", "-", "-", "-", "-", "-", "-", "-", "-"]
@@ -631,6 +631,12 @@ const esMahjongData = [
     "score": 6,
     "members": ["Rhythm Link（李子林）", "红月", "鬼龙红郎", "莲巳敬人", "泷维吹", "神崎飒马", "-", "-", "-", "-", "-", "-", "-", "-", "-", "-", "-", "-"]
   },
+ {
+    "category": "事务所Unit",
+    "name": "NEW DI-Special for Princess!（Spri）",
+    "score": 6,
+    "members": ["NEW DI", "Special for Princess!（Spri）", "Esu（笑主）", "Yume（梦梦）", "Kanna（神无）", "Raika（莱香）", "-", "-", "-", "-", "-", "-", "-", "-", "-", "-", "-", "-"]
+  },  
  {
     "category": "事务所Unit",
     "name": "NEW DI-Knights",
@@ -674,6 +680,12 @@ const esMahjongData = [
     "members": ["天祥院英智", "姬宫桃李", "朱樱司", "巴日和", "-", "-", "-", "-", "-", "-", "-", "-", "-", "-", "-", "-", "-", "-", "-"]
   },
   {
+    "category": "特殊",
+    "name": "3-A三傻",
+    "score": 12,
+    "members": ["守泽千秋", "濑名泉", "羽风薰", "-", "-", "-", "-", "-", "-", "-", "-", "-", "-", "-", "-", "-", "-", "-", "-"]
+  },
+    {
     "category": "特殊",
     "name": "3-A三傻",
     "score": 12,
