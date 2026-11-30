@@ -2027,7 +2027,7 @@
             document.body.removeChild(a);
         }
 
-        // 导出当前视图为图片（脑图拼接 vis 画布，思维导图用 html2canvas 截图）
+        // 导出当前视图为图片（始终导出完整关系网，而非画幅可见部分）
         function exportNetworkImage() {
             const selected = document.getElementById('person-select')?.value;
             if (!selected) {
@@ -2037,41 +2037,71 @@
 
             if (networkViewMode === 'mindmap') {
                 const el = document.getElementById('mindmap');
+                const inner = el.querySelector('.mm-container');
                 if (typeof html2canvas !== 'function') {
                     alert('html2canvas 组件加载失败，请检查网络后刷新重试');
                     return;
                 }
-                html2canvas(el, {
+                if (!inner) {
+                    alert('思维导图尚未生成，无法导出');
+                    return;
+                }
+                // 容器有横向滚动条，html2canvas 只会截到可见部分；
+                // 克隆到无溢出限制的离屏容器，按完整尺寸截图
+                const fullW = Math.max(inner.scrollWidth, inner.offsetWidth, el.scrollWidth);
+                const fullH = Math.max(inner.scrollHeight, inner.offsetHeight, 200);
+                const wrapper = document.createElement('div');
+                wrapper.style.cssText = `position:fixed; left:-9999px; top:0; width:${fullW}px; height:${fullH}px; overflow:visible; background:#ffffff;`;
+                wrapper.appendChild(inner.cloneNode(true));
+                document.body.appendChild(wrapper);
+                html2canvas(wrapper, {
                     backgroundColor: '#ffffff',
                     scale: 2,
-                    // 思维导图可能横向超宽，按完整滚动宽度截图
-                    width: el.scrollWidth,
-                    height: Math.max(el.scrollHeight, 200),
-                    windowWidth: el.scrollWidth + 40
+                    width: fullW,
+                    height: fullH,
+                    windowWidth: fullW + 40
                 }).then(canvas => {
                     downloadCanvas(canvas, `${selected}-思维导图.png`);
                 }).catch(err => {
                     console.error('思维导图导出失败:', err);
                     alert('导出失败，请刷新页面后重试');
+                }).finally(() => {
+                    wrapper.remove();
                 });
             } else {
                 const container = document.getElementById('network');
-                const canvases = container.querySelectorAll('canvas');
-                if (canvases.length === 0) {
+                if (!network) {
                     alert('脑图尚未生成，无法导出');
                     return;
                 }
-                // vis 脑图可能由多个 canvas 层组成，按顺序合并绘制
-                let w = 0, h = 0;
-                canvases.forEach(c => { w = Math.max(w, c.width); h = Math.max(h, c.height); });
-                const merged = document.createElement('canvas');
-                merged.width = w;
-                merged.height = h;
-                const ctx = merged.getContext('2d');
-                ctx.fillStyle = '#ffffff';
-                ctx.fillRect(0, 0, w, h);
-                canvases.forEach(c => ctx.drawImage(c, 0, 0));
-                downloadCanvas(merged, `${selected}-脑图.png`);
+                // vis 画布只渲染当前视野；先保存视野，临时缩放到全图可见，
+                // 绘制完成后合并导出，再恢复原视野
+                const prevPosition = network.getViewPosition();
+                const prevScale = network.getScale();
+                network.fit({ animation: false });
+                network.once('afterDrawing', () => {
+                    try {
+                        const canvases = container.querySelectorAll('canvas');
+                        if (canvases.length === 0) {
+                            alert('脑图尚未生成，无法导出');
+                            return;
+                        }
+                        // vis 脑图可能由多个 canvas 层组成，按顺序合并绘制
+                        let w = 0, h = 0;
+                        canvases.forEach(c => { w = Math.max(w, c.width); h = Math.max(h, c.height); });
+                        const merged = document.createElement('canvas');
+                        merged.width = w;
+                        merged.height = h;
+                        const ctx = merged.getContext('2d');
+                        ctx.fillStyle = '#ffffff';
+                        ctx.fillRect(0, 0, w, h);
+                        canvases.forEach(c => ctx.drawImage(c, 0, 0));
+                        downloadCanvas(merged, `${selected}-脑图.png`);
+                    } finally {
+                        // 恢复导出前的视野位置与缩放
+                        network.moveTo({ position: prevPosition, scale: prevScale, animation: false });
+                    }
+                });
             }
         }
     </script>
