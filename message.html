@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>站内留言区 - ES麻将役种查询助手</title>
+    <title>功能区 - ES麻将役种查询助手</title>
     <!-- Tailwind CSS v3 -->
     <script src="https://cdn.tailwindcss.com"></script>
     <!-- Font Awesome -->
@@ -11,6 +11,8 @@
     <!-- Vis.js -->
     <script src="https://cdnjs.cloudflare.com/ajax/libs/vis/4.21.0/vis.min.js"></script>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/vis/4.21.0/vis.min.css">
+    <!-- html2canvas（用于思维导图导出图片） -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
     <!-- 引入数据文件 -->
     <script src="data.js"></script>
     
@@ -103,28 +105,198 @@
             display: none !important;
         }
     </style>
+
+    <!-- 思维导图样式 -->
+    <style>
+        /* 容器 */
+        .mm-container {
+            display: flex;
+            align-items: flex-start;
+            padding: 24px 20px;
+            min-height: 400px;
+            overflow-x: auto;
+        }
+        /* 中心根节点 */
+        .mm-root {
+            flex-shrink: 0;
+            align-self: center;
+        }
+        .mm-root-node {
+            background: #1E3A8A;
+            color: #fff;
+            padding: 14px 18px;
+            border-radius: 14px;
+            font-weight: bold;
+            font-size: 16px;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25);
+            white-space: nowrap;
+        }
+        .mm-root-connector {
+            flex-shrink: 0;
+            width: 28px;
+            height: 2px;
+            background: #94a3b8;
+            align-self: center;
+        }
+        /* 一级分支（役种分类 / 成员） */
+        .mm-branches {
+            display: flex;
+            flex-direction: column;
+            gap: 14px;
+            border-left: 2px solid #cbd5e1;
+            padding-left: 0;
+            align-self: center;
+        }
+        .mm-branch {
+            display: flex;
+            align-items: flex-start;
+        }
+        .mm-branch::before {
+            content: '';
+            flex-shrink: 0;
+            width: 28px;
+            height: 2px;
+            background: #cbd5e1;
+            margin-top: 20px;
+            margin-right: 12px;
+        }
+        .mm-category-node {
+            flex-shrink: 0;
+            align-self: flex-start;
+            margin-top: 8px;
+            background: #9B59B6;
+            color: #fff;
+            padding: 10px 14px;
+            border-radius: 10px;
+            font-weight: bold;
+            font-size: 14px;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
+            cursor: pointer;
+            user-select: none;
+            white-space: nowrap;
+            transition: background 0.2s;
+        }
+        .mm-category-node:hover {
+            background: #7B1FA2;
+        }
+        .mm-category-node .mm-chevron {
+            display: inline-block;
+            margin-left: 6px;
+            transition: transform 0.2s;
+            font-size: 12px;
+        }
+        .mm-branch.collapsed .mm-chevron {
+            transform: rotate(-90deg);
+        }
+        .mm-branch.collapsed .mm-children {
+            display: none;
+        }
+        /* 二级子节点（役种卡片 / 成员卡片） */
+        .mm-children {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            border-left: 2px solid #e2e8f0;
+            margin-left: 12px;
+            margin-top: 6px;
+            padding-left: 20px;
+        }
+        .mm-yaku {
+            position: relative;
+            background: #f8fafc;
+            border: 1px solid #e2e8f0;
+            border-radius: 10px;
+            padding: 10px 14px;
+            min-width: 220px;
+            max-width: 340px;
+            box-shadow: 0 1px 4px rgba(0, 0, 0, 0.06);
+        }
+        .mm-yaku::before {
+            content: '';
+            position: absolute;
+            left: -22px;
+            top: 18px;
+            width: 20px;
+            height: 2px;
+            background: #e2e8f0;
+        }
+        .mm-yaku-head {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 8px;
+            margin-bottom: 6px;
+        }
+        .mm-yaku-name {
+            font-weight: 600;
+            color: #1e293b;
+            font-size: 14px;
+        }
+        .mm-yaku-score {
+            flex-shrink: 0;
+            font-size: 11px;
+            background: rgba(126, 34, 206, 0.12);
+            color: #7e22ce;
+            padding: 2px 8px;
+            border-radius: 999px;
+            white-space: nowrap;
+        }
+        .mm-members {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 4px;
+        }
+        .mm-member {
+            display: inline-block;
+            font-size: 12px;
+            padding: 2px 10px;
+            border-radius: 999px;
+            background: rgba(59, 130, 246, 0.12);
+            color: #2563eb;
+            cursor: pointer;
+            transition: background 0.2s;
+            white-space: nowrap;
+        }
+        .mm-member:hover {
+            background: rgba(59, 130, 246, 0.3);
+        }
+        .mm-member-self {
+            background: rgba(22, 163, 74, 0.15);
+            color: #16a34a;
+            font-weight: 600;
+            cursor: default;
+        }
+        .mm-member-self:hover {
+            background: rgba(22, 163, 74, 0.15);
+        }
+        .mm-yaku-list {
+            font-size: 12px;
+            color: #64748b;
+            line-height: 1.6;
+        }
+    </style>
 </head>
 <body class="bg-gradient-to-br from-gray-50 to-gray-100 min-h-screen">
     <div class="container mx-auto px-4 py-8 max-w-5xl">
         <!-- 标题区域 -->
         <header class="mb-8">
-            <h1 class="text-4xl font-bold text-gray-800 mb-2">站内留言区</h1>
-            <p class="text-gray-600">分享ES人际关系，也可向站长提出功能建议</p>
-            
+            <h1 class="text-4xl font-bold text-gray-800 mb-2">功能区</h1>
+            <p class="text-gray-600">查询役种人际关系网、分享ES人际关系，也可向站长提出功能建议</p>
+
             <!-- 页面索引定位 -->
             <nav class="mt-4 bg-white rounded-lg shadow-sm p-5">
                 <h2 class="font-medium text-gray-700 mb-3">页面导航</h2>
                 <ul class="flex flex-wrap gap-6">
                     <li>
-                        <a href="#yaku-message-section" class="text-primary hover:text-primary/80 transition-colors flex items-center">
-                            <i class="fa fa-comments mr-1"></i>
-                            ES人际关系留言
-                        </a>
-                    </li>
-                    <li>
                         <a href="#relationship-network" class="text-primary hover:text-primary/80 transition-colors flex items-center">
                             <i class="fa fa-sitemap mr-1"></i>
                             役种人际关系网
+                        </a>
+                    </li>
+                    <li>
+                        <a href="#yaku-message-section" class="text-primary hover:text-primary/80 transition-colors flex items-center">
+                            <i class="fa fa-comments mr-1"></i>
+                            ES人际关系留言
                         </a>
                     </li>
                     <li>
@@ -136,7 +308,7 @@
                 </ul>
             </nav>
         </header>
-        
+
         <!-- 留言注意事项公告栏 -->
         <div class="bg-yellow-50 border-l-4 border-yellow-400 p-4 mb-8 rounded-r-lg shadow-sm">
             <div class="flex items-center">
@@ -159,14 +331,69 @@
                 返回首页
             </a>
         </div>
-        
+
+        <!-- 役种人际关系网 -->
+        <div id="relationship-network" class="bg-white rounded-xl shadow-md p-6 mb-8">
+            <h2 class="text-2xl font-bold text-gray-800 mb-6 flex items-center">
+                <i class="fa fa-sitemap mr-3 text-primary"></i>
+                役种人际关系网
+            </h2>
+
+            <!-- 人员选择（下拉 + 搜索两种方式） -->
+            <div class="mb-6">
+                <div class="flex items-center justify-between mb-2">
+                    <label for="person-search" class="text-gray-700 font-medium">搜索或选择人员查看他的人际关系</label>
+                    <span class="text-sm text-gray-500">提示：脑图和思维导图中均可点击人名进行切换</span>
+                </div>
+                <div class="flex flex-col gap-2">
+                    <div class="relative">
+                        <input type="text" id="person-search" class="yaku-select" placeholder="输入人员名称搜索..." autocomplete="off">
+                        <div id="person-suggestions" class="absolute z-10 w-full bg-white border border-gray-300 rounded-lg shadow-lg mt-1 max-h-60 overflow-y-auto scrollbar-hide hidden"></div>
+                    </div>
+                    <select id="person-select" class="yaku-select">
+                        <option value="">下拉选择人员</option>
+                        <!-- 这里会通过JavaScript动态加载人员列表 -->
+                    </select>
+                </div>
+                <!-- 新增：隐藏二级（役种类型）开关 -->
+                <div class="mt-3 flex items-center">
+                    <input id="toggle-category-nodes" type="checkbox" class="mr-2" />
+                    <label for="toggle-category-nodes" class="text-gray-700 text-sm">隐藏二级（役种类型）</label>
+                </div>
+            </div>
+
+            <!-- 视图切换：脑图 / 思维导图 -->
+            <div class="mb-4 flex items-center justify-between">
+                <div class="flex items-center">
+                    <span class="text-gray-700 text-sm mr-3">视图模式：</span>
+                    <div class="inline-flex rounded-lg border border-gray-300 overflow-hidden">
+                        <button id="view-graph-btn" class="px-4 py-2 text-sm font-medium bg-primary text-white transition-colors">
+                            <i class="fa fa-sitemap mr-1"></i> 脑图
+                        </button>
+                        <button id="view-mindmap-btn" class="px-4 py-2 text-sm font-medium bg-white text-gray-600 hover:bg-gray-50 transition-colors">
+                            <i class="fa fa-list mr-1"></i> 思维导图
+                        </button>
+                    </div>
+                </div>
+                <button onclick="exportNetworkImage()" class="bg-secondary hover:bg-secondary/90 text-white font-medium px-4 py-2 rounded-lg transition-all flex items-center text-sm">
+                    <i class="fa fa-download mr-2"></i> 导出为图片
+                </button>
+            </div>
+
+            <!-- 脑图容器 -->
+            <div id="network" class="w-full h-[600px] border border-gray-200 rounded-lg overflow-hidden"></div>
+
+            <!-- 思维导图容器 -->
+            <div id="mindmap" class="hidden w-full border border-gray-200 rounded-lg overflow-x-auto bg-white"></div>
+        </div>
+
         <!-- ES人际关系留言 -->
         <div id="yaku-message-section" class="bg-white rounded-xl shadow-md p-6 mb-8">
             <h2 class="text-2xl font-bold text-gray-800 mb-6 flex items-center">
                 <i class="fa fa-comments mr-3 text-primary"></i>
                 ES人际关系留言
             </h2>
-            
+
             <!-- 役种选择 -->
             <div class="mb-6">
                 <label for="yaku-select" class="block text-gray-700 font-medium mb-2">选择役种：</label>
@@ -175,7 +402,7 @@
                       <!-- 这里会通过JavaScript动态加载役种列表 -->
                 </select>
             </div>
-            
+
             <!-- Giscus 评论区 -->
             <div class="mt-8">
                 <h3 class="text-xl font-semibold text-gray-700 mb-4">留言区 (使用 Giscus 评论系统)</h3>
@@ -183,41 +410,13 @@
                     <!-- Giscus 评论将自动加载到这里 -->
                 </div>
             </div>
-            
+
             <!-- 操作提示 -->
             <div class="mt-6 p-3 bg-blue-50 border border-blue-200 rounded-lg text-sm text-blue-700">
                 <p><i class="fa fa-info-circle mr-2"></i>请确保留言内容与ES相关，文明发言。您需要使用 GitHub 账号登录后才能留言。</p>
                 <p class="mt-2"><i class="fa fa-tag mr-2"></i>选择役种后发表的评论会自动添加该役种标签，方便按役种筛选查看相关留言。</p>
                 <p class="mt-2"><i class="fa fa-filter mr-2"></i>清空役种选择可查看所有留言。</p>
             </div>
-        </div>
-        
-        <!-- 役种人际关系网 -->
-        <div id="relationship-network" class="bg-white rounded-xl shadow-md p-6 mb-8">
-            <h2 class="text-2xl font-bold text-gray-800 mb-6 flex items-center">
-                <i class="fa fa-sitemap mr-3 text-primary"></i>
-                役种人际关系网
-            </h2>
-            
-            <!-- 人员选择 -->
-            <div class="mb-6">
-                <div class="flex items-center justify-between mb-2">
-                    <label for="person-select" class="text-gray-700 font-medium">选择人员查看他的人际关系</label>
-                    <span class="text-sm text-gray-500">提示：在脑图中可直接点击人名进行切换</span>
-                </div>
-                <select id="person-select" class="yaku-select">
-                    <option value="">请选择人员</option>
-                    <!-- 这里会通过JavaScript动态加载人员列表 -->
-                </select>
-                <!-- 新增：隐藏二级（役种类型）开关 -->
-                <div class="mt-3 flex items-center">
-                    <input id="toggle-category-nodes" type="checkbox" class="mr-2" />
-                    <label for="toggle-category-nodes" class="text-gray-700 text-sm">隐藏二级（役种类型）</label>
-                </div>
-            </div>
-            
-            <!-- 脑图容器 -->
-            <div id="network" class="w-full h-[600px] border border-gray-200 rounded-lg overflow-hidden"></div>
         </div>
         
         <!-- 给站长留言入口 -->
@@ -948,6 +1147,8 @@
         let network, allPersons = [];
         // 是否显示二级（役种类型）节点，默认为 true
         let showCategoryNodes = true;
+        // 视图模式：'graph' 脑图 / 'mindmap' 思维导图，默认为脑图
+        let networkViewMode = 'graph';
         // 待高亮的人员（用于点击切换后的自动高亮/聚焦），默认为 null
         let pendingHighlightPerson = null;
         
@@ -960,6 +1161,11 @@
             // 加载役种列表用于筛选
             loadYakuList();
             loadPersonList(); // 加载人员列表用于役种关系网
+
+            // 初始化视图切换（脑图 / 思维导图），并恢复上次的选择
+            setupViewToggle();
+            // 页面初次打开且未选择人员时，按当前视图模式显示空状态
+            showEmptyState();
             
             // 加载Giscus评论区
             reloadGiscus();
@@ -984,20 +1190,87 @@
                 });
             }
             
-            // 人员选择变化时渲染脑图
+            // 人员选择：下拉选择 + 搜索两种方式，互相同步
             const personSelect = document.getElementById('person-select');
+            const personSearch = document.getElementById('person-search');
+            const personSuggestions = document.getElementById('person-suggestions');
+
+            // 下拉选择变化时渲染，并同步到搜索框
             if (personSelect) {
                 personSelect.addEventListener('change', function() {
                     const person = this.value;
+                    if (personSearch) personSearch.value = person;
                     if (person) {
                         renderNetwork(person);
                     } else {
-                        const container = document.getElementById('network');
-                        container.innerHTML = '<p class="text-gray-500 text-center py-16">请选择人员查看人际关系脑图</p>';
-                        if (network) {
-                            network.destroy();
-                            network = null;
-                        }
+                        showEmptyState();
+                    }
+                });
+            }
+
+            // 搜索输入：实时建议 + 回车/点击建议渲染，并同步到下拉框
+            if (personSearch) {
+                personSearch.addEventListener('input', function() {
+                    const value = this.value.trim();
+                    // 输入为空时隐藏建议并恢复空状态
+                    if (!value) {
+                        personSuggestions.classList.add('hidden');
+                        if (personSelect) personSelect.value = '';
+                        showEmptyState();
+                        return;
+                    }
+                    // 模糊匹配人员（不区分大小写）
+                    const matched = allPersons.filter(p => p.toLowerCase().includes(value.toLowerCase()));
+                    if (matched.length > 0) {
+                        personSuggestions.innerHTML = matched.slice(0, 12)
+                            .map(p => `<div class="px-4 py-2 hover:bg-gray-100 cursor-pointer person-suggestion">${esc(p)}</div>`)
+                            .join('');
+                        personSuggestions.classList.remove('hidden');
+                        personSuggestions.querySelectorAll('.person-suggestion').forEach(item => {
+                            item.addEventListener('click', function() {
+                                const name = this.textContent.trim();
+                                personSearch.value = name;
+                                if (personSelect) personSelect.value = name;
+                                personSuggestions.classList.add('hidden');
+                                renderNetwork(name);
+                            });
+                        });
+                    } else {
+                        personSuggestions.innerHTML = '<div class="px-4 py-2 text-gray-500">未找到匹配的人员</div>';
+                        personSuggestions.classList.remove('hidden');
+                    }
+                });
+
+                // 回车：精确匹配则渲染，否则尝试模糊匹配第一条
+                personSearch.addEventListener('keypress', function(event) {
+                    if (event.key !== 'Enter') return;
+                    const value = this.value.trim();
+                    personSuggestions.classList.add('hidden');
+                    if (!value) {
+                        if (personSelect) personSelect.value = '';
+                        showEmptyState();
+                        return;
+                    }
+                    let target = null;
+                    if (allPersons.includes(value)) {
+                        target = value;
+                    } else {
+                        const matched = allPersons.filter(p => p.toLowerCase().includes(value.toLowerCase()));
+                        if (matched.length > 0) target = matched[0];
+                    }
+                    if (target) {
+                        this.value = target;
+                        if (personSelect) personSelect.value = target;
+                        renderNetwork(target);
+                    } else {
+                        showEmptyState();
+                    }
+                });
+
+                // 点击页面其他地方隐藏建议
+                document.addEventListener('click', function(event) {
+                    if (!personSearch.contains(event.target) && !personSuggestions.contains(event.target)) {
+                        personSuggestions.classList.add('hidden');
                     }
                 });
             }
@@ -1185,9 +1458,9 @@
             
             allPersons = Array.from(personSet).sort();
             console.log('allPersons:', allPersons);
-            
-            // 填充人员选择下拉框
-            select.innerHTML = '<option value="">请选择人员</option>';
+
+            // 填充人员下拉框（搜索建议从 allPersons 动态生成）
+            select.innerHTML = '<option value="">下拉选择人员</option>';
             allPersons.forEach(person => {
                 const option = document.createElement('option');
                 option.value = person;
@@ -1349,9 +1622,18 @@
             return { nodes, edges };
         }
         
-        // 渲染脑图
+        // 渲染脑图（按当前视图模式分发到 vis 脑图或思维导图）
         function renderNetwork(selectedPerson) {
+            // 思维导图模式交给 renderMindMap 处理
+            if (networkViewMode === 'mindmap') {
+                renderMindMap(selectedPerson);
+                return;
+            }
             const container = document.getElementById('network');
+            const mindmapContainer = document.getElementById('mindmap');
+            // 显示脑图容器、隐藏思维导图容器
+            container.classList.remove('hidden');
+            if (mindmapContainer) mindmapContainer.classList.add('hidden');
             const data = generateNetworkData(selectedPerson);
             
             // 检查数据是否为空
@@ -1518,19 +1800,14 @@
                         containerEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
                     }
 
-                    // 设置下拉并触发渲染
+                    // 同步设置下拉框和搜索框，并触发渲染
                     const personSelectEl = document.getElementById('person-select');
                     if (personSelectEl) {
-                        const opt = Array.from(personSelectEl.options).find(o => o.value === String(clickedId));
-                        if (opt) {
-                            personSelectEl.value = String(clickedId);
-                        } else {
-                            const newOpt = document.createElement('option');
-                            newOpt.value = String(clickedId);
-                            newOpt.textContent = String(clickedId);
-                            personSelectEl.appendChild(newOpt);
-                            personSelectEl.value = String(clickedId);
-                        }
+                        personSelectEl.value = String(clickedId);
+                    }
+                    const personSearchEl = document.getElementById('person-search');
+                    if (personSearchEl) {
+                        personSearchEl.value = String(clickedId);
                     }
 
                     // 重新渲染为被点击的人员（renderNetwork 中会在 stabilized 时使用 pendingHighlightPerson 进行聚焦）
@@ -1542,6 +1819,261 @@
         }
         
         // 所有事件监听器已整合到DOMContentLoaded事件中
+
+        // HTML转义（思维导图渲染使用），防止特殊字符导致的语法错误
+        function esc(text) {
+            if (!text) return '';
+            return String(text)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;');
+        }
+
+        // 更新视图切换按钮的选中样式
+        function updateViewToggleUI() {
+            const graphBtn = document.getElementById('view-graph-btn');
+            const mindmapBtn = document.getElementById('view-mindmap-btn');
+            if (!graphBtn || !mindmapBtn) return;
+            const active = ['bg-primary', 'text-white'];
+            const inactive = ['bg-white', 'text-gray-600'];
+            if (networkViewMode === 'mindmap') {
+                mindmapBtn.classList.remove(...inactive);
+                mindmapBtn.classList.add(...active);
+                graphBtn.classList.remove(...active);
+                graphBtn.classList.add(...inactive);
+            } else {
+                graphBtn.classList.remove(...inactive);
+                graphBtn.classList.add(...active);
+                mindmapBtn.classList.remove(...active);
+                mindmapBtn.classList.add(...inactive);
+            }
+        }
+
+        // 未选择人员时的空状态提示（按当前视图模式显示在对应容器中）
+        function showEmptyState() {
+            const networkContainer = document.getElementById('network');
+            const mindmapContainer = document.getElementById('mindmap');
+            if (network) {
+                network.destroy();
+                network = null;
+            }
+            if (networkViewMode === 'mindmap') {
+                networkContainer.classList.add('hidden');
+                mindmapContainer.classList.remove('hidden');
+                mindmapContainer.innerHTML = '<p class="text-gray-500 text-center py-16">请选择人员查看人际关系思维导图</p>';
+            } else {
+                mindmapContainer.classList.add('hidden');
+                networkContainer.classList.remove('hidden');
+                networkContainer.innerHTML = '<p class="text-gray-500 text-center py-16">请选择人员查看人际关系脑图</p>';
+            }
+        }
+
+        // 切换视图模式并重新渲染当前选中人员
+        function setNetworkViewMode(mode) {
+            networkViewMode = mode;
+            localStorage.setItem('networkViewMode', mode);
+            updateViewToggleUI();
+            const selected = document.getElementById('person-select')?.value;
+            if (selected) {
+                renderNetwork(selected);
+            } else {
+                showEmptyState();
+            }
+        }
+
+        // 绑定视图切换按钮，并从 localStorage 恢复上次选择的视图
+        function setupViewToggle() {
+            const stored = localStorage.getItem('networkViewMode');
+            networkViewMode = stored === 'mindmap' ? 'mindmap' : 'graph';
+            const graphBtn = document.getElementById('view-graph-btn');
+            const mindmapBtn = document.getElementById('view-mindmap-btn');
+            if (graphBtn) graphBtn.addEventListener('click', () => setNetworkViewMode('graph'));
+            if (mindmapBtn) mindmapBtn.addEventListener('click', () => setNetworkViewMode('mindmap'));
+            updateViewToggleUI();
+        }
+
+        // 切换查看的人员（思维导图成员标签点击时调用）
+        function switchPerson(person) {
+            if (!person) return;
+            const personSelectEl = document.getElementById('person-select');
+            if (personSelectEl) {
+                personSelectEl.value = person;
+            }
+            const personSearchEl = document.getElementById('person-search');
+            if (personSearchEl) {
+                personSearchEl.value = person;
+            }
+            const containerEl = document.getElementById(networkViewMode === 'mindmap' ? 'mindmap' : 'network');
+            if (containerEl && containerEl.scrollIntoView) {
+                containerEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            }
+            renderNetwork(person);
+        }
+
+        // 渲染思维导图（纯 HTML/CSS 树形布局）
+        function renderMindMap(selectedPerson) {
+            const container = document.getElementById('mindmap');
+            const networkContainer = document.getElementById('network');
+            // 销毁 vis 脑图，显示思维导图容器
+            if (network) {
+                network.destroy();
+                network = null;
+            }
+            networkContainer.classList.add('hidden');
+            container.classList.remove('hidden');
+
+            if (!selectedPerson) {
+                container.innerHTML = '<p class="text-gray-500 text-center py-16">请选择人员查看人际关系思维导图</p>';
+                return;
+            }
+
+            const officeGroupNames = new Set(['STAR PRO', 'NEW DIMENSION', 'COSMIC PRODUCTION', 'COS PRO', 'NEW DI', 'Rhythm Link', 'Rhythm Link（李子林）', 'fine', 'Trickstar', '流星队', 'ALKALOID', 'UNDEAD', 'Undead', 'Knights', 'knights', 'Valkyrie', '2wink', 'Switch', 'switch', 'MaM', 'mam', 'MAM', 'Crazy:B', 'Eden', 'DoubleFace', 'Ra*bits', 'Special for Princess!（Spri）']);
+            const isValidMember = m => m && m !== '-' && m.trim() !== '' && !officeGroupNames.has(m);
+
+            // 收集该人员参与的役种
+            const relatedYaku = esMahjongData.filter(y => y.members && y.members.includes(selectedPerson));
+            if (relatedYaku.length === 0) {
+                container.innerHTML = '<p class="text-gray-500 text-center py-16">未找到该人员的人际关系数据</p>';
+                return;
+            }
+
+            let branchesHtml = '';
+
+            if (showCategoryNodes) {
+                // 显示二级：人物 → 役种分类 → 役种卡片（成员标签）
+                const byCategory = new Map();
+                relatedYaku.forEach(y => {
+                    if (!byCategory.has(y.category)) byCategory.set(y.category, []);
+                    byCategory.get(y.category).push(y);
+                });
+
+                branchesHtml = Array.from(byCategory.entries()).map(([category, yakus]) => `
+                    <div class="mm-branch">
+                        <div>
+                            <div class="mm-category-node" data-collapse>${esc(category)}<span class="mm-chevron">▾</span></div>
+                            <div class="mm-children">
+                                ${yakus.map(y => {
+                                    const members = (y.members || []).filter(isValidMember);
+                                    return `
+                                    <div class="mm-yaku">
+                                        <div class="mm-yaku-head">
+                                            <span class="mm-yaku-name">${esc(y.name)}</span>
+                                            <span class="mm-yaku-score">${y.score}分</span>
+                                        </div>
+                                        <div class="mm-members">
+                                            ${members.map(m => `<span class="mm-member ${m === selectedPerson ? 'mm-member-self' : ''}" ${m !== selectedPerson ? `data-person="${esc(m)}"` : ''}>${esc(m)}</span>`).join('')}
+                                        </div>
+                                    </div>`;
+                                }).join('')}
+                            </div>
+                        </div>
+                    </div>`).join('');
+            } else {
+                // 隐藏二级：人物 → 成员卡片（列出共同役种）
+                const memberYakuMap = new Map();
+                relatedYaku.forEach(y => {
+                    (y.members || []).forEach(m => {
+                        if (isValidMember(m) && m !== selectedPerson) {
+                            if (!memberYakuMap.has(m)) memberYakuMap.set(m, []);
+                            memberYakuMap.get(m).push(y.name);
+                        }
+                    });
+                });
+
+                branchesHtml = `
+                    <div class="mm-branch">
+                        <div>
+                            <div class="mm-children">
+                                ${Array.from(memberYakuMap.entries()).map(([member, yakus]) => `
+                                    <div class="mm-yaku">
+                                        <div class="mm-yaku-head">
+                                            <span class="mm-member" data-person="${esc(member)}">${esc(member)}</span>
+                                        </div>
+                                        <p class="mm-yaku-list">共同役种：${yakus.map(esc).join('、')}</p>
+                                    </div>`).join('')}
+                            </div>
+                        </div>
+                    </div>`;
+            }
+
+            container.innerHTML = `
+                <div class="mm-container">
+                    <div class="mm-root"><div class="mm-root-node">${esc(selectedPerson)}</div></div>
+                    <div class="mm-root-connector"></div>
+                    <div class="mm-branches">${branchesHtml}</div>
+                </div>`;
+
+            // 成员标签点击切换人物
+            container.querySelectorAll('[data-person]').forEach(el => {
+                el.addEventListener('click', () => switchPerson(el.dataset.person));
+            });
+            // 分类节点折叠/展开
+            container.querySelectorAll('[data-collapse]').forEach(el => {
+                el.addEventListener('click', () => {
+                    const branch = el.closest('.mm-branch');
+                    if (branch) branch.classList.toggle('collapsed');
+                });
+            });
+        }
+
+        // 下载 canvas 为 PNG 图片
+        function downloadCanvas(canvas, filename) {
+            const a = document.createElement('a');
+            a.href = canvas.toDataURL('image/png');
+            a.download = filename;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+        }
+
+        // 导出当前视图为图片（脑图拼接 vis 画布，思维导图用 html2canvas 截图）
+        function exportNetworkImage() {
+            const selected = document.getElementById('person-select')?.value;
+            if (!selected) {
+                alert('请先选择一名人员再导出图片');
+                return;
+            }
+
+            if (networkViewMode === 'mindmap') {
+                const el = document.getElementById('mindmap');
+                if (typeof html2canvas !== 'function') {
+                    alert('html2canvas 组件加载失败，请检查网络后刷新重试');
+                    return;
+                }
+                html2canvas(el, {
+                    backgroundColor: '#ffffff',
+                    scale: 2,
+                    // 思维导图可能横向超宽，按完整滚动宽度截图
+                    width: el.scrollWidth,
+                    height: Math.max(el.scrollHeight, 200),
+                    windowWidth: el.scrollWidth + 40
+                }).then(canvas => {
+                    downloadCanvas(canvas, `${selected}-思维导图.png`);
+                }).catch(err => {
+                    console.error('思维导图导出失败:', err);
+                    alert('导出失败，请刷新页面后重试');
+                });
+            } else {
+                const container = document.getElementById('network');
+                const canvases = container.querySelectorAll('canvas');
+                if (canvases.length === 0) {
+                    alert('脑图尚未生成，无法导出');
+                    return;
+                }
+                // vis 脑图可能由多个 canvas 层组成，按顺序合并绘制
+                let w = 0, h = 0;
+                canvases.forEach(c => { w = Math.max(w, c.width); h = Math.max(h, c.height); });
+                const merged = document.createElement('canvas');
+                merged.width = w;
+                merged.height = h;
+                const ctx = merged.getContext('2d');
+                ctx.fillStyle = '#ffffff';
+                ctx.fillRect(0, 0, w, h);
+                canvases.forEach(c => ctx.drawImage(c, 0, 0));
+                downloadCanvas(merged, `${selected}-脑图.png`);
+            }
+        }
     </script>
   
   <!-- 返回顶部/底部漂浮窗 -->

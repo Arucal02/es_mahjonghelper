@@ -1,0 +1,484 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>歌曲查询 - ES麻将助手</title>
+  <!-- Tailwind CSS v3 -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Font Awesome -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/5.15.3/css/all.min.css">
+  <!-- 引入数据文件 -->
+  <script src="data.js"></script>
+  <script src="songs.js"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            primary: '#7e22ce', // 紫色
+            secondary: '#3b82f6', // 蓝色
+            success: '#16a34a', // 绿色
+            danger: '#dc2626', // 红色
+            neutral: '#64748b', // 灰色
+            dark: '#1e293b',
+            light: '#f8fafc'
+          },
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+          },
+          animation: {
+            'fade-in': 'fadeIn 0.5s ease-in-out',
+            'slide-up': 'slideUp 0.5s ease-in-out',
+          },
+          keyframes: {
+            fadeIn: {
+              '0%': { opacity: '0' },
+              '100%': { opacity: '1' },
+            },
+            slideUp: {
+              '0%': { transform: 'translateY(20px)', opacity: '0' },
+              '100%': { transform: 'translateY(0)', opacity: '1' },
+            }
+          }
+        }
+      }
+    }
+  </script>
+  <style type="text/tailwindcss">
+    @layer utilities {
+      .scrollbar-hide::-webkit-scrollbar {
+        display: none;
+      }
+      .scrollbar-hide {
+        -ms-overflow-style: none;
+        scrollbar-width: none;
+      }
+      .card-hover {
+        transition: all 0.3s ease;
+      }
+      .card-hover:hover {
+        transform: translateY(-5px);
+        box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04);
+      }
+      .member-tag {
+        @apply px-2 py-1 rounded-full text-xs mr-1 mb-1 cursor-pointer transition-colors;
+      }
+      .member-tag-normal {
+        @apply bg-primary/10 text-primary hover:bg-primary/20;
+      }
+      .member-tag-active {
+        @apply bg-success/20 text-success;
+      }
+    }
+  </style>
+</head>
+<body class="bg-gradient-to-br from-gray-50 to-gray-100 min-h-screen">
+  <div class="container mx-auto px-4 py-8 max-w-5xl">
+    <!-- 标题区域 -->
+    <header class="mb-8">
+      <div class="flex items-center justify-between mb-2">
+        <a href="index.html" class="bg-primary hover:bg-primary/90 text-white font-medium px-4 py-2 rounded-lg transition-all flex items-center">
+          <i class="fa fa-arrow-left mr-2"></i> 返回首页
+        </a>
+        <div class="w-[140px] flex justify-end">
+          <button id="data-btn" class="bg-secondary hover:bg-secondary/90 text-white font-medium px-4 py-2 rounded-lg transition-all flex items-center">
+            <i class="fa fa-database mr-2"></i> 数据管理
+          </button>
+        </div>
+      </div>
+      <div class="text-center">
+        <div class="flex items-center justify-center mb-2">
+          <img src="./es_mahjong_yz.png" alt="ES麻将助手" class="h-12 w-12 mr-3">
+          <h1 class="text-4xl font-bold text-gray-800">歌曲查询</h1>
+        </div>
+        <p class="text-gray-600">按歌曲名、组合、成员或年份查询 ES 歌曲信息</p>
+        <p class="text-sm text-gray-400 mt-1">当前曲库共 <span id="total-count">0</span> 首（覆盖 2019–2026，含组合曲 / 洗牌曲 / FUSION / 翻唱 / 周年曲等）</p>
+      </div>
+    </header>
+
+    <!-- 搜索区域 -->
+    <section class="bg-white rounded-xl shadow-md p-6 mb-8">
+      <h2 class="text-xl font-bold text-gray-800 mb-4 flex items-center">
+        <i class="fa fa-search mr-3 text-primary"></i>
+        搜索歌曲
+      </h2>
+      <div class="flex flex-col md:flex-row gap-3">
+        <div class="relative flex-1">
+          <input type="text" id="search-input" placeholder="输入歌曲名 / 组合 / 成员名称..." class="w-full px-4 py-2 bg-white/80 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary">
+          <div id="suggestions" class="absolute z-10 w-full bg-white border border-gray-300 rounded-lg shadow-lg mt-1 max-h-60 overflow-y-auto scrollbar-hide hidden"></div>
+        </div>
+        <select id="category-select" class="px-4 py-2 bg-white/80 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary md:w-48">
+          <option value="">全部分类</option>
+        </select>
+        <select id="year-select" class="px-4 py-2 bg-white/80 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary md:w-36">
+          <option value="">全部年份</option>
+        </select>
+        <button id="clear-btn" class="bg-gray-100 hover:bg-gray-200 text-gray-600 font-medium px-4 py-2 rounded-lg transition-all flex items-center justify-center">
+          <i class="fa fa-undo mr-2"></i> 重置
+        </button>
+      </div>
+      <!-- 当前成员筛选提示 -->
+      <div id="member-filter-hint" class="hidden mt-3 flex items-center justify-between bg-success/10 border border-success/20 rounded-lg px-4 py-2">
+        <p class="text-sm text-success">
+          <i class="fa fa-user mr-1"></i> 正在按成员筛选：<span id="member-filter-name" class="font-medium"></span>
+        </p>
+        <button id="clear-member-filter" class="text-success hover:text-success/70 text-sm">
+          <i class="fa fa-times-circle mr-1"></i> 取消筛选
+        </button>
+      </div>
+    </section>
+
+    <!-- 结果统计 -->
+    <div class="mb-4 flex items-center justify-between">
+      <p class="text-sm text-gray-500">共找到 <span id="result-count" class="font-bold text-primary">0</span> 首歌曲</p>
+      <p class="text-xs text-gray-400">点击成员标签可快速查看 TA 演唱的歌曲</p>
+    </div>
+
+    <!-- 歌曲列表 -->
+    <section id="results-section">
+      <div id="results-container" class="grid grid-cols-1 md:grid-cols-2 gap-4"></div>
+      <div id="empty-state" class="hidden text-center py-16 text-gray-400">
+        <i class="fa fa-music text-4xl mb-3"></i>
+        <p>没有找到匹配的歌曲，换个关键词试试吧</p>
+      </div>
+    </section>
+
+    <!-- 数据管理模态框 -->
+    <div id="data-modal" class="fixed inset-0 bg-black/50 z-50 hidden flex items-center justify-center p-4">
+      <div class="bg-white rounded-xl shadow-2xl max-w-2xl w-full max-h-[90vh] overflow-y-auto">
+        <div class="bg-secondary text-white p-6 rounded-t-xl">
+          <div class="flex items-center justify-between">
+            <h3 class="text-2xl font-bold">歌曲数据管理</h3>
+            <button id="close-data-modal" class="text-white hover:text-gray-200 text-2xl">
+              <i class="fa fa-times"></i>
+            </button>
+          </div>
+        </div>
+        <div class="p-6 space-y-6">
+          <!-- 导出 -->
+          <div>
+            <h4 class="text-lg font-semibold text-gray-800 mb-2">导出数据</h4>
+            <p class="text-gray-600 text-sm mb-3">将当前曲库导出为 JSON 文件，方便备份或批量编辑。</p>
+            <button id="export-btn" class="bg-secondary hover:bg-secondary/90 text-white font-medium px-4 py-2 rounded-lg transition-all">
+              <i class="fa fa-download mr-2"></i> 导出为 JSON
+            </button>
+          </div>
+          <!-- 导入 -->
+          <div>
+            <h4 class="text-lg font-semibold text-gray-800 mb-2">导入数据（本次会话内生效）</h4>
+            <p class="text-gray-600 text-sm mb-3">选择符合格式的 JSON 文件导入，导入后页面立即使用新数据；如需永久生效，请同步替换 songs.js 文件。</p>
+            <input type="file" id="import-input" accept=".json" class="hidden">
+            <button id="import-btn" class="bg-primary hover:bg-primary/90 text-white font-medium px-4 py-2 rounded-lg transition-all">
+              <i class="fa fa-upload mr-2"></i> 选择 JSON 文件导入
+            </button>
+            <div id="import-message" class="hidden mt-3 p-3 rounded-lg text-sm"></div>
+          </div>
+          <!-- 格式说明 -->
+          <div class="bg-gray-50 p-4 rounded-lg">
+            <h4 class="text-sm font-semibold text-gray-800 mb-2">数据格式</h4>
+            <pre class="text-xs text-gray-600 overflow-x-auto">[
+  {
+    "category": "组合曲",
+    "name": "歌曲名",
+    "unit": "组合名",
+    "members": ["成员1", "成员2"],
+    "year": 2024,
+    "note": "备注（可选）"
+  }
+]</pre>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 底部信息 -->
+    <footer class="text-center text-gray-500 text-sm mt-12">
+      <p>ES麻将役种查询助手 © 2025</p>
+      <p>素材及规则来源：偶像梦幻祭2 & Happy elements K.K</p>
+    </footer>
+  </div>
+
+  <script>
+    // 全局状态
+    let songsData = esSongsData;
+    let activeMemberFilter = null; // 当前按成员筛选的名称
+    const searchInput = document.getElementById('search-input');
+    const suggestions = document.getElementById('suggestions');
+    const categorySelect = document.getElementById('category-select');
+    const yearSelect = document.getElementById('year-select');
+    const resultsContainer = document.getElementById('results-container');
+    const emptyState = document.getElementById('empty-state');
+    const resultCount = document.getElementById('result-count');
+
+    // HTML转义，防止特殊字符导致的语法错误
+    function escapeHtml(text) {
+      if (!text) return '';
+      return String(text)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#039;');
+    }
+
+    // 初始化分类下拉框
+    function initCategorySelect() {
+      const categories = [...new Set(songsData.map(s => s.category).filter(Boolean))].sort();
+      categorySelect.innerHTML = '<option value="">全部分类</option>' +
+        categories.map(c => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join('');
+    }
+
+    // 初始化年份下拉框（降序）
+    function initYearSelect() {
+      const years = [...new Set(songsData.map(s => s.year).filter(Boolean))].sort((a, b) => b - a);
+      yearSelect.innerHTML = '<option value="">全部年份</option>' +
+        years.map(y => `<option value="${y}">${y} 年</option>`).join('');
+    }
+
+    // 更新总数显示
+    function updateTotalCount() {
+      document.getElementById('total-count').textContent = songsData.length;
+    }
+
+    // 核心筛选逻辑
+    function filterSongs() {
+      const keyword = searchInput.value.trim().toLowerCase();
+      const category = categorySelect.value;
+      const year = yearSelect.value;
+
+      return songsData.filter(song => {
+        // 分类筛选
+        if (category && song.category !== category) return false;
+        // 年份筛选
+        if (year && String(song.year) !== year) return false;
+        // 成员筛选（点击成员标签触发）
+        if (activeMemberFilter && !(song.members || []).includes(activeMemberFilter)) return false;
+        // 关键词筛选：匹配歌名 / 组合 / 成员
+        if (keyword) {
+          const inName = (song.name || '').toLowerCase().includes(keyword);
+          const inUnit = (song.unit || '').toLowerCase().includes(keyword);
+          const inMembers = (song.members || []).some(m => m.toLowerCase().includes(keyword));
+          if (!inName && !inUnit && !inMembers) return false;
+        }
+        return true;
+      }).sort((a, b) => (b.year || 0) - (a.year || 0) || (a.name || '').localeCompare(b.name || ''));
+    }
+
+    // 渲染结果
+    function renderResults() {
+      const filtered = filterSongs();
+      resultCount.textContent = filtered.length;
+
+      if (filtered.length === 0) {
+        resultsContainer.innerHTML = '';
+        emptyState.classList.remove('hidden');
+        return;
+      }
+      emptyState.classList.add('hidden');
+
+      resultsContainer.innerHTML = filtered.map(song => `
+        <div class="bg-white rounded-xl shadow-md p-5 card-hover animate-fade-in">
+          <div class="flex justify-between items-start mb-3">
+            <h3 class="text-lg font-bold text-gray-800">${escapeHtml(song.name)}</h3>
+            <div class="flex items-center gap-1 ml-2 whitespace-nowrap">
+              ${song.year ? `<span class="text-xs bg-success/10 text-success px-2 py-1 rounded-full">${song.year}</span>` : ''}
+              <span class="text-xs bg-secondary/10 text-secondary px-2 py-1 rounded-full">${escapeHtml(song.category || '未分类')}</span>
+            </div>
+          </div>
+          <p class="text-sm text-gray-600 mb-3 flex items-center">
+            <i class="fa fa-users mr-2 text-primary"></i>${escapeHtml(song.unit || '-')}
+          </p>
+          <div class="flex flex-wrap mb-2">
+            ${(song.members || []).map(m => `
+              <span class="member-tag ${activeMemberFilter === m ? 'member-tag-active' : 'member-tag-normal'}"
+                    onclick="toggleMemberFilter('${escapeHtml(m).replace(/'/g, "\\'")}')">${escapeHtml(m)}</span>
+            `).join('')}
+          </div>
+          ${song.note ? `<p class="text-xs text-gray-400 mt-2"><i class="fa fa-tag mr-1"></i>${escapeHtml(song.note)}</p>` : ''}
+        </div>
+      `).join('');
+    }
+
+    // 成员筛选开关（点击成员标签）
+    function toggleMemberFilter(member) {
+      activeMemberFilter = (activeMemberFilter === member) ? null : member;
+      renderMemberFilterHint();
+      renderResults();
+    }
+
+    // 成员筛选提示条
+    function renderMemberFilterHint() {
+      const hint = document.getElementById('member-filter-hint');
+      if (activeMemberFilter) {
+        document.getElementById('member-filter-name').textContent = activeMemberFilter;
+        hint.classList.remove('hidden');
+        hint.classList.add('flex');
+      } else {
+        hint.classList.add('hidden');
+        hint.classList.remove('flex');
+      }
+    }
+
+    // 搜索建议（匹配歌名 / 组合 / 成员）
+    function setupSearchInput() {
+      searchInput.addEventListener('input', function () {
+        const value = this.value.trim();
+        renderResults();
+
+        if (!value) {
+          suggestions.classList.add('hidden');
+          return;
+        }
+        const lower = value.toLowerCase();
+        const matched = [];
+
+        songsData.forEach(song => {
+          if ((song.name || '').toLowerCase().includes(lower)) {
+            matched.push({ type: '歌曲', label: song.name, icon: 'fa-music' });
+          }
+          if ((song.unit || '').toLowerCase().includes(lower)) {
+            matched.push({ type: '组合', label: song.unit, icon: 'fa-users' });
+          }
+          (song.members || []).forEach(m => {
+            if (m.toLowerCase().includes(lower)) {
+              matched.push({ type: '成员', label: m, icon: 'fa-user' });
+            }
+          });
+        });
+
+        // 去重
+        const seen = new Set();
+        const unique = matched.filter(item => {
+          const key = item.type + item.label;
+          if (seen.has(key)) return false;
+          seen.add(key);
+          return true;
+        }).slice(0, 12);
+
+        if (unique.length === 0) {
+          suggestions.innerHTML = '<div class="px-4 py-2 text-gray-500">未找到匹配内容</div>';
+        } else {
+          suggestions.innerHTML = unique.map(item => `
+            <div class="px-4 py-2 hover:bg-gray-100 cursor-pointer flex items-center suggestion-item" data-value="${escapeHtml(item.label)}">
+              <i class="fa ${item.icon} mr-2 text-primary text-xs"></i>
+              <span>${escapeHtml(item.label)}</span>
+              <span class="text-xs text-gray-400 ml-2">${item.type}</span>
+            </div>
+          `).join('');
+          suggestions.querySelectorAll('.suggestion-item').forEach(item => {
+            item.addEventListener('click', function () {
+              searchInput.value = this.dataset.value;
+              suggestions.classList.add('hidden');
+              renderResults();
+            });
+          });
+        }
+        suggestions.classList.remove('hidden');
+      });
+
+      // 点击页面其他地方隐藏建议
+      document.addEventListener('click', function (event) {
+        if (!searchInput.contains(event.target) && !suggestions.contains(event.target)) {
+          suggestions.classList.add('hidden');
+        }
+      });
+
+      // 回车直接搜索
+      searchInput.addEventListener('keypress', function (event) {
+        if (event.key === 'Enter') {
+          suggestions.classList.add('hidden');
+          renderResults();
+        }
+      });
+    }
+
+    // 重置
+    function setupClearBtn() {
+      document.getElementById('clear-btn').addEventListener('click', function () {
+        searchInput.value = '';
+        categorySelect.value = '';
+        yearSelect.value = '';
+        activeMemberFilter = null;
+        renderMemberFilterHint();
+        renderResults();
+      });
+      document.getElementById('clear-member-filter').addEventListener('click', function () {
+        activeMemberFilter = null;
+        renderMemberFilterHint();
+        renderResults();
+      });
+    }
+
+    // 数据管理模态框
+    function setupDataModal() {
+      const modal = document.getElementById('data-modal');
+      document.getElementById('data-btn').addEventListener('click', () => modal.classList.remove('hidden'));
+      document.getElementById('close-data-modal').addEventListener('click', () => modal.classList.add('hidden'));
+      modal.addEventListener('click', e => {
+        if (e.target === modal) modal.classList.add('hidden');
+      });
+
+      // 导出 JSON
+      document.getElementById('export-btn').addEventListener('click', function () {
+        const blob = new Blob([JSON.stringify(songsData, null, 2)], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = 'es_songs_data.json';
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+      });
+
+      // 导入 JSON
+      const importInput = document.getElementById('import-input');
+      document.getElementById('import-btn').addEventListener('click', () => importInput.click());
+      importInput.addEventListener('change', function (event) {
+        const file = event.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = function (e) {
+          const msg = document.getElementById('import-message');
+          try {
+            const imported = JSON.parse(e.target.result);
+            if (!Array.isArray(imported)) throw new Error('数据必须是数组格式');
+            const invalid = imported.find(s => !s.name || !Array.isArray(s.members));
+            if (invalid) throw new Error('存在缺少 name 或 members 字段的记录');
+            songsData = imported;
+            globalThis.esSongsData = imported;
+            activeMemberFilter = null;
+            initCategorySelect();
+            initYearSelect();
+            updateTotalCount();
+            renderMemberFilterHint();
+            renderResults();
+            msg.className = 'mt-3 p-3 rounded-lg text-sm bg-success/10 text-success';
+            msg.textContent = `成功导入 ${imported.length} 首歌曲！注意：刷新页面后将恢复为 songs.js 中的数据。`;
+          } catch (err) {
+            msg.className = 'mt-3 p-3 rounded-lg text-sm bg-danger/10 text-danger';
+            msg.textContent = '导入失败：' + err.message;
+          }
+          msg.classList.remove('hidden');
+        };
+        reader.readAsText(file);
+        importInput.value = '';
+      });
+    }
+
+    // 初始化
+    document.addEventListener('DOMContentLoaded', function () {
+      initCategorySelect();
+      initYearSelect();
+      updateTotalCount();
+      setupSearchInput();
+      setupClearBtn();
+      setupDataModal();
+      categorySelect.addEventListener('change', renderResults);
+      yearSelect.addEventListener('change', renderResults);
+      renderResults();
+    });
+  </script>
+</body>
+</html>
